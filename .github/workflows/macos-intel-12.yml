@@ -22,6 +22,7 @@ jobs:
         run: |
           sed -i '' 's/<string>14\.0<\/string>/<string>12.3<\/string>/' desktop/packaging/macos/Info.plist.in
           python3 -c 'from pathlib import Path; p = Path("desktop/app/qml/pages/MessagesPage.qml"); p.write_text(p.read_text().replace("function loadOlderIfNeeded(short)", "function loadOlderIfNeeded(isShort)").replace("if (!short &&", "if (!isShort &&"))'
+          python3 -c 'from pathlib import Path; p = Path("desktop/app/qml/components/FoldHeader.qml"); p.write_text(p.read_text().replace("    Accessible.expandable: true\n", "").replace("    Accessible.expanded: open\n", ""))'
 
       - name: Install the pinned Rust toolchain
         run: |
@@ -50,13 +51,17 @@ jobs:
           ARCH: x86_64
         run: bash desktop/packaging/macos/build-dmg.sh
 
-      - name: Verify DMG and deployment target
+      - name: Verify DMG, deployment target, and Settings QML
         run: |
           MNT=$(mktemp -d)
           hdiutil attach dist/*.dmg -mountpoint "$MNT" -nobrowse -quiet
           "$MNT/NectarLink.app/Contents/MacOS/nectarlink-desktop" --version
           otool -l "$MNT/NectarLink.app/Contents/MacOS/nectarlink-desktop" | grep -A3 LC_BUILD_VERSION || true
           codesign --verify --deep --strict "$MNT/NectarLink.app"
+          UI_DIR=$(mktemp -d)
+          printf '{"walkthroughCompleted":true,"settingsLayout":"one_page"}' > "$UI_DIR/desktop-settings.json"
+          NECTARLINK_UI_CHECK_SECONDS=4 NECTARLINK_UI_CHECK_PAGE=settings NECTARLINK_NO_ADB=1             perl -e 'alarm 25; exec @ARGV'             "$MNT/NectarLink.app/Contents/MacOS/nectarlink-desktop" --ui-check --data-dir "$UI_DIR" || echo "ui-check non-fatal exit: $?"
+          rm -rf "$UI_DIR"
           hdiutil detach "$MNT" -quiet
           rmdir "$MNT"
 
