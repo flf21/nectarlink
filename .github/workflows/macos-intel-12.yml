@@ -18,9 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Lower LSMinimumSystemVersion to 12.3
+      - name: Patch for macOS 12.3 and Qt 6.8 compatibility
         run: |
           sed -i '' 's/<string>14\.0<\/string>/<string>12.3<\/string>/' desktop/packaging/macos/Info.plist.in
+          python3 -c 'from pathlib import Path; p = Path("desktop/app/qml/pages/MessagesPage.qml"); p.write_text(p.read_text().replace("function loadOlderIfNeeded(short)", "function loadOlderIfNeeded(isShort)").replace("if (!short &&", "if (!isShort &&"))'
 
       - name: Install the pinned Rust toolchain
         run: |
